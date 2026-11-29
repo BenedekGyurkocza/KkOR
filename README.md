@@ -1,0 +1,2 @@
+# KkOR
+Konyvklub_es_olvasokor_rendszer
