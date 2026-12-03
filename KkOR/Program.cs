@@ -30,33 +30,99 @@ internal class Program
             return;
         }
 
-        Console.WriteLine("Könyvklub és Olvasókör");
-        Console.WriteLine($"Betöltve: {data.Books.Count} könyv, {data.Categories.Count} kategória, " +
-            $"{data.Members.Count} tag, {data.Clubs.Count} klub, {data.Events.Count} esemény, " +
-            $"{data.Registrations.Count} jelentkezés, {data.Reviews.Count} értékelés.");
-
         var services = new ServiceRegistry(data);
+        //ennek majd kelleni fog egy nagyon súlyos refaktorálás
         while (true)
         {
-            Console.Write("\nKeresés: Enter = összes, 0 = kilépés ");
-            string? query = Console.ReadLine();
-            if (query == null || query.Trim() == "0")
+            Console.WriteLine("Könyvklub és Olvasókör");
+            Console.WriteLine($"Betöltve: {data.Books.Count} könyv, {data.Categories.Count} kategória, " +
+                $"{data.Members.Count} tag, {data.Clubs.Count} klub, {data.Events.Count} esemény, " +
+                $"{data.Registrations.Count} jelentkezés, {data.Reviews.Count} értékelés.");
+            Console.WriteLine("\nMit szeretnél keresni?");
+            Console.WriteLine("1 - Könyvek");
+            Console.WriteLine("2 - Klubok");
+            Console.WriteLine("3 - Események");
+            Console.WriteLine("4 - Értékelések");
+            Console.Write("Választás (0 = kilépés): ");
+
+            string? category = Console.ReadLine()?.Trim();
+            if (category is null or "0")
                 break;
 
-            var books = string.IsNullOrWhiteSpace(query)
-                ? services.Books.GetAllBooks()
-                : services.Books.SearchBooks(query);
+            Console.Write("Keresés (Enter = összes): ");
+            string? query = Console.ReadLine();
+            if (query == null)
+                break;
 
-            if (books.Length == 0)
-                Console.WriteLine("Nincs találat.");
-
-            foreach (var book in books)
+            Console.Clear();
+            switch (category)
             {
-                var category = data.GetCategoryById(book.CategoryId);
-                Console.WriteLine($"[{book.BookId}] {book.Title} - {book.Author} ({book.PublishedYear})");
-                Console.WriteLine($"  ISBN: {book.Isbn} | Kategória: {category?.Name ?? book.CategoryId} | " +
-                    $"{(book.Active ? "Aktív" : "Inaktív")}");
+                case "1":
+                    PrintBooks(string.IsNullOrWhiteSpace(query) ? services.Books.GetAllBooks() : services.Books.SearchBooks(query), data);
+                    break;
+                case "2":
+                    PrintClubs(string.IsNullOrWhiteSpace(query) ? services.Clubs.GetAllClubs() : services.Clubs.SearchClubs(query), data);
+                    break;
+                case "3":
+                    PrintEvents(string.IsNullOrWhiteSpace(query) ? services.Events.GetAllEvents() : services.Events.SearchEvents(query), data);
+                    break;
+                case "4":
+                    PrintReviews(string.IsNullOrWhiteSpace(query) ? services.Reviews.GetAllReviews() : services.Reviews.SearchReviews(query), data);
+                    break;
+                default:
+                    Console.WriteLine("Érvénytelen választás.");
+                    break;
             }
+            Console.WriteLine("\n");
+        }
+    }
+
+    //ezeknek valsz kell külön osztály de még nem tudom hogyan
+    private static void PrintBooks(Book[] books, DataStorage data)
+    {
+        if (books.Length == 0) { Console.WriteLine("Nincs találat."); return; }
+        foreach (var book in books)
+        {
+            var category = data.GetCategoryById(book.CategoryId);
+            Console.WriteLine($"[{book.BookId}] {book.Title} - {book.Author} ({book.PublishedYear})");
+            Console.WriteLine($"  ISBN: {book.Isbn} | Kategória: {category?.Name ?? book.CategoryId} | {(book.Active ? "Aktív" : "Inaktív")}");
+        }
+    }
+
+    private static void PrintClubs(Club[] clubs, DataStorage data)
+    {
+        if (clubs.Length == 0) { Console.WriteLine("Nincs találat."); return; }
+        foreach (var club in clubs)
+        {
+            var category = data.GetCategoryById(club.CategoryId);
+            Console.WriteLine($"[{club.ClubId}] {club.Name}");
+            Console.WriteLine($"  {club.Description}");
+            Console.WriteLine($"  Kategória: {category?.Name ?? club.CategoryId} | Vezető: {club.LeaderId} | Tagok: {club.MemberIds.Count} | {(club.Active ? "Aktív" : "Inaktív")}");
+        }
+    }
+
+    private static void PrintEvents(Event[] events, DataStorage data)
+    {
+        if (events.Length == 0) { Console.WriteLine("Nincs találat."); return; }
+        foreach (var item in events)
+        {
+            var club = data.GetClubById(item.ClubId);
+            var book = data.GetBookById(item.BookId);
+            Console.WriteLine($"[{item.EventId}] {item.Title} - {item.DateTime:g}");
+            Console.WriteLine($"  Helyszín: {item.Location} | Klub: {club?.Name ?? item.ClubId}");
+            Console.WriteLine($"  Könyv: {book?.Title ?? item.BookId} | Férőhely: {item.MaxCapacity} | Határidő: {item.Deadline:g} | {(item.Active ? "Aktív" : "Inaktív")}");
+        }
+    }
+
+    private static void PrintReviews(Review[] reviews, DataStorage data)
+    {
+        if (reviews.Length == 0) { Console.WriteLine("Nincs találat."); return; }
+        foreach (var review in reviews)
+        {
+            var book = data.GetBookById(review.BookId);
+            Console.WriteLine($"[{review.ReviewId}] {book?.Title ?? review.BookId} - {review.Rating}/5 ({review.Timestamp:g})");
+            Console.WriteLine($"  Tag: {review.MemberId} | {review.Comment}");
+            
         }
     }
 }
