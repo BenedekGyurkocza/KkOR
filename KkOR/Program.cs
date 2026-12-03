@@ -30,22 +30,22 @@ internal class Program
             return;
         }
 
-        Console.WriteLine("Könyvklub - Proof of Concept");
+        Console.WriteLine("Könyvklub és Olvasókör");
         Console.WriteLine($"Betöltve: {data.Books.Count} könyv, {data.Categories.Count} kategória, " +
             $"{data.Members.Count} tag, {data.Clubs.Count} klub, {data.Events.Count} esemény, " +
             $"{data.Registrations.Count} jelentkezés, {data.Reviews.Count} értékelés.");
 
-        var bookServices = new BookService(data);
+        var services = new ServiceRegistry(data);
         while (true)
         {
-            Console.Write("\nKeresés (cím, szerző, ID, ISBN; Enter = összes, 0 = kilépés): ");
+            Console.Write("\nKeresés: Enter = összes, 0 = kilépés ");
             string? query = Console.ReadLine();
             if (query == null || query.Trim() == "0")
                 break;
 
             var books = string.IsNullOrWhiteSpace(query)
-                ? bookServices.GetAllBooks()
-                : bookServices.SearchBooks(query);
+                ? services.Books.GetAllBooks()
+                : services.Books.SearchBooks(query);
 
             if (books.Length == 0)
                 Console.WriteLine("Nincs találat.");
