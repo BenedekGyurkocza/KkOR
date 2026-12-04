@@ -1,6 +1,7 @@
 ﻿using KkOR.Data;
 using KkOR.Model;
 using KkOR.Service;
+using KkOR.Session;
 using System.Text;
 using System.Text.Json;
 
@@ -31,6 +32,60 @@ internal class Program
         }
 
         var services = new ServiceRegistry(data);
+
+        // SessionManager TempTests, to be deleted
+        /*
+        var sessionManager = new SessionManager(data);
+
+        // 1. Successful login
+        try
+        {
+            var leaderSession = sessionManager.StartSession(UserRole.Leader, "M001");
+            Console.WriteLine($"Leader teszt: {leaderSession.GetType().Name}");
+
+            var memberSession = sessionManager.StartSession(UserRole.Member, "M002");
+            Console.WriteLine($"Member teszt: {memberSession.GetType().Name}");
+
+            var adminSession = sessionManager.StartSession(UserRole.Admin);
+            Console.WriteLine($"Admin teszt: {adminSession.GetType().Name}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Session teszt hiba: {ex.Message}");
+        }
+
+        // 2. Error test - Invalid ID
+        try
+        {
+            sessionManager.StartSession(UserRole.Member, "INVALID_ID");
+            Console.WriteLine("Hibás ID teszt: FAILED");
+        }
+        catch (InvalidOperationException)
+        {
+            Console.WriteLine("Hibás ID teszt: PASSED");
+        }
+
+        // 3. Error test - Invalid role
+        try
+        {
+            sessionManager.StartSession(UserRole.Leader, "M002");
+            Console.WriteLine("Szerepkör teszt: FAILED");
+        }
+        catch (InvalidOperationException)
+        {
+            Console.WriteLine("Szerepkör teszt: PASSED");
+        }
+
+        // 4. End session
+        sessionManager.EndSession();
+        Console.WriteLine($"Session lezárva: {sessionManager.GetCurrentSession() == null}");
+
+        Console.ReadKey();
+        Console.Clear();
+        
+        // End SessionManager TempTests
+        */
+
         //ennek majd kelleni fog egy nagyon súlyos refaktorálás
         while (true)
         {
