@@ -4,7 +4,7 @@ using System.Text;
 
 namespace KkOR.Session
 {
-    internal class Session
+    public abstract class Session
     {
     }
 }

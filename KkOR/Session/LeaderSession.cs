@@ -1,10 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using KkOR.Model;
 
 namespace KkOR.Session
 {
-    internal class LeaderSession
+    public class LeaderSession : Session
     {
+        public ClubLeader ClubLeader { get; }
+
+        public LeaderSession(ClubLeader clubLeader)
+        {
+            ClubLeader = clubLeader;
+        }
     }
 }
