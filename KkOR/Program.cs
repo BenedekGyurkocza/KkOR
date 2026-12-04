@@ -33,8 +33,8 @@ internal class Program
 
         var services = new ServiceRegistry(data);
 
-        // SessionManager TempTests, to be deleted
         /*
+        // SessionManager TempTests, to be deleted
         var sessionManager = new SessionManager(data);
 
         // 1. Successful login
@@ -65,7 +65,29 @@ internal class Program
             Console.WriteLine("Hibás ID teszt: PASSED");
         }
 
-        // 3. Error test - Invalid role
+        // 3. Error test - Missing member ID for Member
+        try
+        {
+            sessionManager.StartSession(UserRole.Member);
+            Console.WriteLine("Hiányzó tag ID teszt: FAILED");
+        }
+        catch (ArgumentException)
+        {
+            Console.WriteLine("Hiányzó tag ID teszt: PASSED");
+        }
+
+        // 4. Error test - Missing member ID for Leader
+        try
+        {
+            sessionManager.StartSession(UserRole.Leader);
+            Console.WriteLine("Hiányzó vezető ID teszt: FAILED");
+        }
+        catch (ArgumentException)
+        {
+            Console.WriteLine("Hiányzó vezető ID teszt: PASSED");
+        }
+
+        // 5. Error test - Invalid role
         try
         {
             sessionManager.StartSession(UserRole.Leader, "M002");
@@ -76,13 +98,13 @@ internal class Program
             Console.WriteLine("Szerepkör teszt: PASSED");
         }
 
-        // 4. End session
+        // 6. End session
         sessionManager.EndSession();
         Console.WriteLine($"Session lezárva: {sessionManager.GetCurrentSession() == null}");
 
         Console.ReadKey();
         Console.Clear();
-        
+
         // End SessionManager TempTests
         */
 
