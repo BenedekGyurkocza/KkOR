@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using System;
 
 namespace KkOR.Model
 {
@@ -13,7 +11,16 @@ namespace KkOR.Model
         public string Comment { get; set; } = "";
         public DateTime Timestamp { get; set; }
 
-        public bool ValidateRating() => throw new NotImplementedException();
-        public void Update(int rating, string comment) => throw new NotImplementedException();
+        public bool ValidateRating() => Rating >= 1 && Rating <= 10;
+
+        public void Update(int rating, string comment)
+        {
+            if (rating < 1 || rating > 10)
+                throw new ArgumentOutOfRangeException(nameof(rating), "Az értékelésnek 1 és 10 között kell lennie.");
+            ArgumentNullException.ThrowIfNull(comment);
+
+            Rating = rating;
+            Comment = comment.Trim();
+        }
     }
 }

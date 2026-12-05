@@ -1,31 +1,23 @@
 using KkOR.Data;
 using KkOR.Model;
+using KkOR.Session;
 using System;
-using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 
 namespace KkOR.Service
 {
     public class ReviewService
     {
         private readonly DataStorage data;
+        private readonly AuthorizationService? auth;
 
-        public ReviewService(DataStorage data)
+        public ReviewService(DataStorage data, AuthorizationService? auth = null)
         {
-            this.data = data;
+            this.data = data ?? throw new ArgumentNullException(nameof(data));
+            this.auth = auth;
         }
 
         public Review[] GetAllReviews() => data.Reviews.Values.ToArray();
-        public Review? GetReviewDetails(string reviewId) => data.GetReviewById(reviewId);
-
-        public Review[] GetReviewsForBook(string bookId) => data.Reviews.Values
-            .Where(review => review.BookId.Equals(bookId, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-
-        public Review[] GetReviewsByMember(string memberId) => data.Reviews.Values
-            .Where(review => review.MemberId.Equals(memberId, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
 
         public Review[] SearchReviews(string query)
         {
@@ -38,9 +30,71 @@ namespace KkOR.Service
                 review.Rating.ToString().Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
         }
 
-        public void AddReview(string bookId, string memberId, int rating, string comment,
-            DateTime timestamp) => throw new NotImplementedException();
-        public void UpdateReview(string reviewId, int rating, string comment) =>
-            throw new NotImplementedException();
+        public Review CreateReview(Member member, string bookId, int rating, string comment)
+        {
+            ArgumentNullException.ThrowIfNull(member);
+            if (string.IsNullOrWhiteSpace(bookId))
+                throw new ArgumentException("A könyv azonosítója nem lehet üres.", nameof(bookId));
+            ArgumentNullException.ThrowIfNull(comment);
+
+            if (auth is not null)
+            {
+                Member activeMember = auth.RequireMember();
+                if (!string.Equals(activeMember.MemberId, member.MemberId, StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Csak a bejelentkezett tag írhat értékelést.");
+            }
+
+            Member storedMember = data.GetMemberById(member.MemberId)
+                ?? throw new InvalidOperationException($"A tag nem található: {member.MemberId}");
+            if (storedMember is ClubLeader)
+                throw new UnauthorizedAccessException("Klubvezetőként nem lehet könyvet értékelni.");
+
+            Book book = data.GetBookById(bookId)
+                ?? throw new InvalidOperationException($"A könyv nem található: {bookId}");
+
+            if (rating < 1 || rating > 10)
+                throw new ArgumentOutOfRangeException(nameof(rating), "Az értékelésnek 1 és 10 között kell lennie.");
+
+            bool alreadyReviewed = data.Reviews.Values.Any(r =>
+                string.Equals(r.BookId, book.BookId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(r.MemberId, storedMember.MemberId, StringComparison.OrdinalIgnoreCase));
+
+            if (alreadyReviewed)
+                throw new InvalidOperationException("Egy tag egy könyvet csak egyszer értékelhet.");
+
+            var review = new Review
+            {
+                ReviewId = ServiceIdGenerator.Next(data.Reviews, "REV"),
+                BookId = book.BookId,
+                MemberId = storedMember.MemberId,
+                Rating = rating,
+                Comment = comment.Trim()
+            };
+
+            data.Reviews[review.ReviewId] = review;
+            return review;
+        }
+
+        public void UpdateReview(Member member, string reviewId, int rating, string comment)
+        {
+            ArgumentNullException.ThrowIfNull(member);
+            if (string.IsNullOrWhiteSpace(reviewId))
+                throw new ArgumentException("Az értékelés azonosítója nem lehet üres.", nameof(reviewId));
+
+            if (auth is not null)
+            {
+                Member activeMember = auth.RequireMember();
+                if (!string.Equals(activeMember.MemberId, member.MemberId, StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Csak a bejelentkezett tag módosíthatja az értékelését.");
+            }
+
+            Review review = data.GetReviewById(reviewId)
+                ?? throw new InvalidOperationException($"Az értékelés nem található: {reviewId}");
+
+            if (!string.Equals(review.MemberId, member.MemberId, StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedAccessException("Csak a saját értékelésedet módosíthatod.");
+
+            review.Update(rating, comment);
+        }
     }
 }

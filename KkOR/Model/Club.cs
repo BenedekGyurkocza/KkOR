@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 
 namespace KkOR.Model
 {
@@ -14,7 +14,22 @@ namespace KkOR.Model
         public List<string> MemberIds { get; set; } = new();
         public bool Active { get; set; }
 
-        public void AddMember(Member member) => throw new NotImplementedException();
-        public void Deactivate() => throw new NotImplementedException();
+        public void AddMember(Member member)
+        {
+            ArgumentNullException.ThrowIfNull(member);
+            if (string.IsNullOrWhiteSpace(member.MemberId))
+                throw new ArgumentException("A tag azonosítója nem lehet üres.", nameof(member));
+            if (!Active)
+                throw new InvalidOperationException("Inaktív klubhoz nem lehet csatlakozni.");
+            if (MemberIds.Any(id => string.Equals(id, member.MemberId, StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("A tag már tagja ennek a klubnak.");
+
+            MemberIds.Add(member.MemberId);
+        }
+
+        public void Deactivate()
+        {
+            Active = false;
+        }
     }
 }

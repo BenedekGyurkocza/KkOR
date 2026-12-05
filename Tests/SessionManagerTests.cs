@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using KkOR.Data;
 using KkOR.Model;
 using KkOR.Session;
@@ -152,6 +152,36 @@ namespace Tests
                 () => _sessionManager.StartSession(UserRole.Member, "INVALID"));
 
             Assert.Null(_sessionManager.GetCurrentSession());
+        }
+
+        [Fact]
+        public void AuthorizationService_EnforcesRolesAndClubLeadership()
+        {
+            var auth = new AuthorizationService(_sessionManager);
+
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireMember());
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeader());
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireAdmin());
+
+            _sessionManager.StartSession(UserRole.Member, "M002");
+            Assert.Equal("M002", auth.RequireMember().MemberId);
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeader());
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireAdmin());
+
+            _sessionManager.StartSession(UserRole.Leader, "M001");
+            Assert.Equal("M001", auth.RequireLeader().MemberId);
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireMember());
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireAdmin());
+
+            var ownClub = new Club { ClubId = "C1", Name = "Saját", LeaderId = "M001", Active = true };
+            var otherClub = new Club { ClubId = "C2", Name = "Másik", LeaderId = "M999", Active = true };
+            auth.RequireLeaderOfClub(ownClub);
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeaderOfClub(otherClub));
+
+            _sessionManager.StartSession(UserRole.Admin);
+            auth.RequireAdmin();
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireMember());
+            Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeader());
         }
     }
 }
