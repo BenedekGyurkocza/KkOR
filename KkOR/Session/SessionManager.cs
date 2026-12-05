@@ -65,4 +65,4 @@ namespace KkOR.Session
             return _currentSession;
         }
     }
-}
+} 

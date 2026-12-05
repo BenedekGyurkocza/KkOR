@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="KkOR/KkOR.csproj" />
+  <Project Path="Tests/Tests.csproj" Id="7a2ca5b3-91b4-4f16-bcb2-a548f0e03f19" />
 </Solution>
