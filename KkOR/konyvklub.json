@@ -1,0 +1,89 @@
+{
+  "categories": [
+    {
+      "categoryId": "CAT01",
+      "name": "Sci-Fi & Fantasy",
+      "active": true
+    }
+  ],
+  "books": [
+    {
+      "bookId": "B501",
+      "title": "Dűne",
+      "author": "Frank Herbert",
+      "isbn": "9789630599999",
+      "publishedYear": 1965,
+      "categoryId": "CAT01",
+      "active": true
+    },
+    {
+      "bookId": "B502",
+      "title": "Dűne2",
+      "author": "Frank Herbert",
+      "isbn": "9789630599999",
+      "publishedYear": 1967,
+      "categoryId": "CAT01",
+      "active": true
+    }
+  ],
+  "members": [
+    {
+      "memberId": "M001",
+      "name": "Kovács Anna",
+      "email": "anna.kovacs@example.com",
+      "role": "club_leader"
+    },
+    {
+      "memberId": "M002",
+      "name": "Nagy Péter",
+      "email": "peter.nagy@example.com",
+      "role": "member"
+    }
+  ],
+  "clubs": [
+    {
+      "clubId": "C101",
+      "name": "Sci-Fi Olvasókör",
+      "description": "Klasszikus és modern sci-fi művek megbeszélése.",
+      "categoryId": "CAT01",
+      "leaderId": "M001",
+      "memberIds": [
+        "M001",
+        "M002"
+      ],
+      "active": true
+    }
+  ],
+  "events": [
+    {
+      "eventId": "E1001",
+      "clubId": "C101",
+      "bookId": "B501",
+      "title": "Dűne elemző est",
+      "dateTime": "2026-11-15T18:00:00",
+      "location": "Központi Könyvtár 3. terem",
+      "maxCapacity": 10,
+      "deadline": "2026-11-14T23:59:00",
+      "active": true
+    }
+  ],
+  "registrations": [
+    {
+      "registrationId": "REG01",
+      "eventId": "E1001",
+      "memberId": "M002",
+      "registeredAt": "2026-10-20T10:15:00",
+      "status": "confirmed"
+    }
+  ],
+  "reviews": [
+    {
+      "reviewId": "REV01",
+      "bookId": "B501",
+      "memberId": "M002",
+      "rating": 6,
+      "comment": "Lenyűgöző világépítés, alapmű!",
+      "timestamp": "2026-10-18T14:30:00"
+    }
+  ]
+}

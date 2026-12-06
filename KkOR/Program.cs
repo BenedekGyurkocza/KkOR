@@ -1,26 +1,37 @@
-﻿using KkOR.Data;
-using KkOR.Model;
-using KkOR.Service;
+using System;
+using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
+using KkOR.Data;
+using KkOR.Model;
+using KkOR.Service;
+using KkOR.Session;
+using KkOR.UI;
 
 namespace KkOR;
 
-internal class Program
+public class Program
 {
-    static void Main(string[] args)
+    private sealed class ExitRequestedException : Exception { }
+
+    private static string[] _args = Array.Empty<string>();
+    private static DataStorage? _data;
+    private static ServiceRegistry? _services;
+    private static SessionManager? _sessionManager;
+    private static AuthorizationService? _auth;
+    private static ConsoleUI? _ui;
+
+    public static void Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         Console.InputEncoding = Encoding.UTF8;
 
-        // ide kell majd egy rendes elérési útvonal implementáció, most a kód könyvtárában keresi a JSON fájlt
-        string filePath = args.Length > 0 ? args[0] :
-            Path.Combine(AppContext.BaseDirectory, "konyvklub.json");
+        _args = args;
 
-        DataStorage data;
         try
         {
-            data = new DataLoader().Load(filePath);
+            _data = Initialize();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or NullReferenceException)
@@ -30,99 +41,149 @@ internal class Program
             return;
         }
 
-        var services = new ServiceRegistry(data);
-        //ennek majd kelleni fog egy nagyon súlyos refaktorálás
-        while (true)
+        _sessionManager = new SessionManager(_data);
+        _auth = new AuthorizationService(_sessionManager);
+        _services = new ServiceRegistry(_data, _auth);
+        _ui = new ConsoleUI(_data, _services, _sessionManager, _auth);
+
+        try
         {
-            Console.WriteLine("Könyvklub és Olvasókör");
-            Console.WriteLine($"Betöltve: {data.Books.Count} könyv, {data.Categories.Count} kategória, " +
-                $"{data.Members.Count} tag, {data.Clubs.Count} klub, {data.Events.Count} esemény, " +
-                $"{data.Registrations.Count} jelentkezés, {data.Reviews.Count} értékelés.");
-            Console.WriteLine("\nMit szeretnél keresni?");
-            Console.WriteLine("1 - Könyvek");
-            Console.WriteLine("2 - Klubok");
-            Console.WriteLine("3 - Események");
-            Console.WriteLine("4 - Értékelések");
-            Console.Write("Választás (0 = kilépés): ");
-
-            string? category = Console.ReadLine()?.Trim();
-            if (category is null or "0")
-                break;
-
-            Console.Write("Keresés (Enter = összes): ");
-            string? query = Console.ReadLine();
-            if (query == null)
-                break;
-
-            Console.Clear();
-            switch (category)
+            while (true)
             {
-                case "1":
-                    PrintBooks(string.IsNullOrWhiteSpace(query) ? services.Books.GetAllBooks() : services.Books.SearchBooks(query), data);
-                    break;
-                case "2":
-                    PrintClubs(string.IsNullOrWhiteSpace(query) ? services.Clubs.GetAllClubs() : services.Clubs.SearchClubs(query), data);
-                    break;
-                case "3":
-                    PrintEvents(string.IsNullOrWhiteSpace(query) ? services.Events.GetAllEvents() : services.Events.SearchEvents(query), data);
-                    break;
-                case "4":
-                    PrintReviews(string.IsNullOrWhiteSpace(query) ? services.Reviews.GetAllReviews() : services.Reviews.SearchReviews(query), data);
-                    break;
-                default:
-                    Console.WriteLine("Érvénytelen választás.");
+                UserRole role = SelectRole();
+
+                if (role is UserRole.Member or UserRole.Leader)
+                {
+                    string memberId = SelectMember(role);
+                    if (string.IsNullOrEmpty(memberId))
+                        continue;
+
+                    _sessionManager.StartSession(role, memberId);
+                }
+                else
+                {
+                    _sessionManager.StartSession(UserRole.Admin);
+                }
+
+                if (!Console.IsOutputRedirected)
+                    Console.Clear();
+
+                RunSession();
+
+                if (_ui.ExitRequested)
                     break;
             }
-            Console.WriteLine("\n");
+        }
+        catch (ExitRequestedException)
+        {
         }
     }
 
-    //ezeknek valsz kell külön osztály de még nem tudom hogyan
-    private static void PrintBooks(Book[] books, DataStorage data)
+    public static DataStorage Initialize()
     {
-        if (books.Length == 0) { Console.WriteLine("Nincs találat."); return; }
-        foreach (var book in books)
+        string filePath = _args.Length > 0 ? _args[0] :
+            Path.Combine(AppContext.BaseDirectory, "konyvklub.json");
+
+        return new DataLoader().Load(filePath);
+    }
+
+    public static UserRole SelectRole()
+    {
+        DataStorage data = _data ?? throw new InvalidOperationException("Az adatok még nincsenek betöltve.");
+
+        while (true)
         {
-            var category = data.GetCategoryById(book.CategoryId);
-            Console.WriteLine($"[{book.BookId}] {book.Title} - {book.Author} ({book.PublishedYear})");
-            Console.WriteLine($"  ISBN: {book.Isbn} | Kategória: {category?.Name ?? book.CategoryId} | {(book.Active ? "Aktív" : "Inaktív")}");
+            Console.WriteLine("=== Könyvklub és Olvasókör ===");
+            Console.WriteLine(
+                $"Betöltve: {data.Books.Count} könyv, {data.Categories.Count} kategória, " +
+                $"{data.Members.Count} tag, {data.Clubs.Count} klub, {data.Events.Count} esemény, " +
+                $"{data.Registrations.Count} jelentkezés, {data.Reviews.Count} értékelés.");
+            Console.WriteLine();
+            Console.WriteLine("Szerepkör kiválasztása:");
+            Console.WriteLine("1 - Tag");
+            Console.WriteLine("2 - Klubvezető");
+            Console.WriteLine("3 - Adminisztrátor");
+            Console.WriteLine("0 - Kilépés");
+            Console.Write("Választás: ");
+
+            string? input = Console.ReadLine()?.Trim();
+            if (input is null or "0")
+                throw new ExitRequestedException();
+
+            switch (input)
+            {
+                case "1":
+                    return UserRole.Member;
+                case "2":
+                    return UserRole.Leader;
+                case "3":
+                    return UserRole.Admin;
+                default:
+                    Console.WriteLine("Érvénytelen választás. Próbáld újra.\n");
+                    break;
+            }
         }
     }
 
-    private static void PrintClubs(Club[] clubs, DataStorage data)
+    public static string SelectMember(UserRole role)
     {
-        if (clubs.Length == 0) { Console.WriteLine("Nincs találat."); return; }
-        foreach (var club in clubs)
+        SessionManager sessionManager = _sessionManager ?? throw new InvalidOperationException("A SessionManager nincs inicializálva.");
+
+        Member[] users = sessionManager.GetSelectableUsers(role);
+        if (users.Length == 0)
         {
-            var category = data.GetCategoryById(club.CategoryId);
-            Console.WriteLine($"[{club.ClubId}] {club.Name}");
-            Console.WriteLine($"  {club.Description}");
-            Console.WriteLine($"  Kategória: {category?.Name ?? club.CategoryId} | Vezető: {club.LeaderId} | Tagok: {club.MemberIds.Count} | {(club.Active ? "Aktív" : "Inaktív")}");
+            Console.WriteLine("Nincs választható felhasználó ebben a szerepkörben.\n");
+            return string.Empty;
+        }
+
+        string title = role == UserRole.Leader ? "Klubvezető" : "Tag";
+        while (true)
+        {
+            Console.WriteLine($"\n{title} kiválasztása:");
+            for (int i = 0; i < users.Length; i++)
+            {
+                Console.WriteLine($"{i + 1} - [{users[i].MemberId}] {users[i].Name} ({users[i].Email})");
+            }
+            Console.WriteLine("0 - Vissza a szerepkörválasztáshoz");
+            Console.Write("Választás (sorszám vagy ID): ");
+
+            string? input = Console.ReadLine()?.Trim();
+            if (input is null)
+                throw new ExitRequestedException();
+
+            if (input == "0")
+            {
+                Console.WriteLine();
+                return string.Empty;
+            }
+
+            Member? chosen = null;
+            if (int.TryParse(input, out int index) && index >= 1 && index <= users.Length)
+            {
+                chosen = users[index - 1];
+            }
+            else
+            {
+                chosen = users.FirstOrDefault(u =>
+                    string.Equals(u.MemberId, input, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (chosen is not null)
+                return chosen.MemberId;
+
+            Console.WriteLine("Érvénytelen felhasználó-választás.");
         }
     }
 
-    private static void PrintEvents(Event[] events, DataStorage data)
+    public static void RunSession()
     {
-        if (events.Length == 0) { Console.WriteLine("Nincs találat."); return; }
-        foreach (var item in events)
-        {
-            var club = data.GetClubById(item.ClubId);
-            var book = data.GetBookById(item.BookId);
-            Console.WriteLine($"[{item.EventId}] {item.Title} - {item.DateTime:g}");
-            Console.WriteLine($"  Helyszín: {item.Location} | Klub: {club?.Name ?? item.ClubId}");
-            Console.WriteLine($"  Könyv: {book?.Title ?? item.BookId} | Férőhely: {item.MaxCapacity} | Határidő: {item.Deadline:g} | {(item.Active ? "Aktív" : "Inaktív")}");
-        }
-    }
+        SessionManager sessionManager = _sessionManager ?? throw new InvalidOperationException("A SessionManager nincs inicializálva.");
+        ConsoleUI ui = _ui ?? throw new InvalidOperationException("A ConsoleUI nincs inicializálva.");
 
-    private static void PrintReviews(Review[] reviews, DataStorage data)
-    {
-        if (reviews.Length == 0) { Console.WriteLine("Nincs találat."); return; }
-        foreach (var review in reviews)
-        {
-            var book = data.GetBookById(review.BookId);
-            Console.WriteLine($"[{review.ReviewId}] {book?.Title ?? review.BookId} - {review.Rating}/5 ({review.Timestamp:g})");
-            Console.WriteLine($"  Tag: {review.MemberId} | {review.Comment}");
-            
-        }
+        UserRole? role = sessionManager.GetCurrentRole();
+        if (role is null)
+            return;
+
+        ui.ShowMainMenu(role.Value);
     }
 }

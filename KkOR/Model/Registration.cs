@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using System;
 
 namespace KkOR.Model
 {
@@ -12,8 +10,19 @@ namespace KkOR.Model
         public DateTime RegisteredAt { get; set; }
         public RegistrationStatus Status { get; set; }
 
-        public void Confirm() => throw new NotImplementedException();
-        public void Waitlist() => throw new NotImplementedException();
-        public void Cancel() => throw new NotImplementedException();
+        public void Confirm()
+        {
+            Status = RegistrationStatus.Confirmed;
+        }
+
+        public void Waitlist()
+        {
+            Status = RegistrationStatus.Waitlisted;
+        }
+
+        public void Cancel()
+        {
+            Status = RegistrationStatus.Cancelled;
+        }
     }
 }
