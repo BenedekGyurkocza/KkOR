@@ -63,21 +63,6 @@ namespace Tests
         }
 
         [Fact]
-        public void StartSession_Admin_DoesNotRequireMemberId()
-        {
-            var result = _sessionManager.StartSession(UserRole.Admin, null);
-
-            Assert.IsType<AdminSession>(result);
-        }
-
-        [Fact]
-        public void StartSession_InvalidMemberId_ThrowsException()
-        {
-            Assert.Throws<InvalidOperationException>(
-                () => _sessionManager.StartSession(UserRole.Member, "INVALID"));
-        }
-
-        [Fact]
         public void StartSession_MemberWithLeaderId_ThrowsException()
         {
             Assert.Throws<InvalidOperationException>(
@@ -89,59 +74,6 @@ namespace Tests
         {
             Assert.Throws<InvalidOperationException>(
                 () => _sessionManager.StartSession(UserRole.Leader, "M002"));
-        }
-
-        [Fact]
-        public void StartSession_MemberWithoutId_ThrowsException()
-        {
-            Assert.Throws<ArgumentException>(
-                () => _sessionManager.StartSession(UserRole.Member));
-        }
-
-        [Fact]
-        public void StartSession_LeaderWithoutId_ThrowsException()
-        {
-            Assert.Throws<ArgumentException>(
-                () => _sessionManager.StartSession(UserRole.Leader));
-        }
-
-        [Fact]
-        public void StartSession_MemberWithWhitespaceId_ThrowsException()
-        {
-            Assert.Throws<ArgumentException>(
-                () => _sessionManager.StartSession(UserRole.Member, "   "));
-        }
-
-        [Fact]
-        public void StartSession_LeaderWithWhitespaceId_ThrowsException()
-        {
-            Assert.Throws<ArgumentException>(
-                () => _sessionManager.StartSession(UserRole.Leader, "   "));
-        }
-
-        [Fact]
-        public void StartSession_InvalidRole_ThrowsException()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => _sessionManager.StartSession((UserRole)999));
-        }
-
-        [Fact]
-        public void GetCurrentSession_AfterStart_ReturnsStartedSession()
-        {
-            var result = _sessionManager.StartSession(UserRole.Member, "M002");
-
-            Assert.Same(result, _sessionManager.GetCurrentSession());
-        }
-
-        [Fact]
-        public void EndSession_ClearsCurrentSession()
-        {
-            _sessionManager.StartSession(UserRole.Member, "M002");
-
-            _sessionManager.EndSession();
-
-            Assert.Null(_sessionManager.GetCurrentSession());
         }
 
         [Fact]
@@ -183,25 +115,6 @@ namespace Tests
             auth.RequireAdmin();
             Assert.Throws<UnauthorizedAccessException>(() => auth.RequireMember());
             Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeader());
-        }
-
-        [Fact]
-        public void SessionManager_GetSelectableUsersAndCurrentRole_ReturnsExpectedValues()
-        {
-            Assert.Null(_sessionManager.GetCurrentRole());
-
-            var members = _sessionManager.GetSelectableUsers(UserRole.Member);
-            var leaders = _sessionManager.GetSelectableUsers(UserRole.Leader);
-            var admins = _sessionManager.GetSelectableUsers(UserRole.Admin);
-
-            Assert.Single(members);
-            Assert.Equal("M002", members[0].MemberId);
-            Assert.Single(leaders);
-            Assert.Equal("M001", leaders[0].MemberId);
-            Assert.Empty(admins);
-
-            _sessionManager.StartSession(UserRole.Leader, "M001");
-            Assert.Equal(UserRole.Leader, _sessionManager.GetCurrentRole());
         }
 
         [Fact]

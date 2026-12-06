@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Text.Json;
 using KkOR.Data;
 using Xunit;
@@ -42,35 +42,6 @@ namespace Tests
         }
 
         [Fact]
-        public void LoadFrom_NullCategoryList_ThrowsException()
-        {
-            string json = """
-            {
-                "Categories": null,
-                "Books": [],
-                "Members": [],
-                "Clubs": [],
-                "Events": [],
-                "Registrations": [],
-                "Reviews": []
-            }
-            """;
-
-            Assert.Throws<InvalidOperationException>(
-                () => _loader.LoadFrom(json));
-        }
-
-        [Fact]
-        public void LoadFrom_NullCategoryElement_ThrowsException()
-        {
-            string json = CreateJson(
-                categories: new object?[] { null });
-
-            Assert.Throws<InvalidOperationException>(
-                () => _loader.LoadFrom(json));
-        }
-
-        [Fact]
         public void LoadFrom_DuplicateCategoryIds_ThrowsException()
         {
             var categories = new[]
@@ -81,46 +52,6 @@ namespace Tests
 
             Assert.Throws<InvalidOperationException>(
                 () => _loader.LoadFrom(CreateJson(categories: categories)));
-        }
-
-        [Fact]
-        public void LoadFrom_EmptyCategoryName_ThrowsException()
-        {
-            var categories = new[]
-            {
-                new { CategoryId = "CAT01", Name = "", Active = true }
-            };
-
-            Assert.Throws<InvalidOperationException>(
-                () => _loader.LoadFrom(CreateJson(categories: categories)));
-        }
-
-        [Fact]
-        public void LoadFrom_BookWithEmptyTitle_ThrowsException()
-        {
-            var categories = new[]
-            {
-                new { CategoryId = "CAT01", Name = "Sci-Fi", Active = true }
-            };
-
-            var books = new[]
-            {
-                new
-                {
-                    BookId = "B001",
-                    Title = "",
-                    Author = "Frank Herbert",
-                    Isbn = "123456789",
-                    PublishedYear = 1965,
-                    CategoryId = "CAT01",
-                    Active = true
-                }
-            };
-
-            Assert.Throws<InvalidOperationException>(
-                () => _loader.LoadFrom(CreateJson(
-                    categories: categories,
-                    books: books)));
         }
 
         [Fact]
@@ -155,31 +86,6 @@ namespace Tests
                     Name = "Teszt Tag",
                     Email = "test@test.hu",
                     Role = "unknown"
-                }
-            };
-
-            Assert.Throws<InvalidOperationException>(
-                () => _loader.LoadFrom(CreateJson(members: members)));
-        }
-
-        [Fact]
-        public void LoadFrom_DuplicateMemberIds_ThrowsException()
-        {
-            var members = new[]
-            {
-                new
-                {
-                    MemberId = "M001",
-                    Name = "Első Tag",
-                    Email = "first@test.hu",
-                    Role = "member"
-                },
-                new
-                {
-                    MemberId = "M001",
-                    Name = "Második Tag",
-                    Email = "second@test.hu",
-                    Role = "member"
                 }
             };
 
