@@ -1,6 +1,7 @@
 using System;
 using KkOR.Data;
 using KkOR.Model;
+using KkOR.Service;
 using KkOR.Session;
 using Xunit;
 
@@ -182,6 +183,58 @@ namespace Tests
             auth.RequireAdmin();
             Assert.Throws<UnauthorizedAccessException>(() => auth.RequireMember());
             Assert.Throws<UnauthorizedAccessException>(() => auth.RequireLeader());
+        }
+
+        [Fact]
+        public void SessionManager_GetSelectableUsersAndCurrentRole_ReturnsExpectedValues()
+        {
+            Assert.Null(_sessionManager.GetCurrentRole());
+
+            var members = _sessionManager.GetSelectableUsers(UserRole.Member);
+            var leaders = _sessionManager.GetSelectableUsers(UserRole.Leader);
+            var admins = _sessionManager.GetSelectableUsers(UserRole.Admin);
+
+            Assert.Single(members);
+            Assert.Equal("M002", members[0].MemberId);
+            Assert.Single(leaders);
+            Assert.Equal("M001", leaders[0].MemberId);
+            Assert.Empty(admins);
+
+            _sessionManager.StartSession(UserRole.Leader, "M001");
+            Assert.Equal(UserRole.Leader, _sessionManager.GetCurrentRole());
+        }
+
+        [Fact]
+        public void SessionClasses_DelegateFilteringAndActionsCorrectly()
+        {
+            var cat = new Category { CategoryId = "CAT01", Name = "Sci-Fi", Active = true };
+            _data.Categories["CAT01"] = cat;
+            _data.Books["B1"] = new Book { BookId = "B1", Title = "Dűne", Author = "Herbert", Isbn = "1", PublishedYear = 1965, CategoryId = "CAT01", Active = true };
+            _data.Books["B2"] = new Book { BookId = "B2", Title = "Régi", Author = "Valaki", Isbn = "2", PublishedYear = 1950, CategoryId = "CAT01", Active = false };
+
+            var auth = new AuthorizationService(_sessionManager);
+            var services = new ServiceRegistry(_data, auth);
+
+            var leaderSession = (LeaderSession)_sessionManager.StartSession(UserRole.Leader, "M001");
+            Club createdClub = leaderSession.CreateClub(services, _data, "Klub 1", "Leírás", "CAT01");
+            Assert.Single(leaderSession.GetOwnActiveClubs(services));
+            Assert.Single(leaderSession.GetActiveBooks(services));
+            Event createdEvent = leaderSession.CreateEvent(services, createdClub.ClubId, "B1", "Dűne Est", DateTime.Now.AddDays(5), "Online", 5, DateTime.Now.AddDays(2));
+            Assert.Single(leaderSession.GetOwnClubEvents(services, activeOnly: true));
+
+            var memberSession = (MemberSession)_sessionManager.StartSession(UserRole.Member, "M002");
+            memberSession.JoinClub(services, createdClub.ClubId);
+            Assert.Single(memberSession.GetActiveClubs(services, "Klub"));
+            Assert.Single(memberSession.SearchAvailableEvents(services, "Dűne"));
+            Registration reg = memberSession.RegisterForEvent(services, createdEvent.EventId);
+            Assert.Single(memberSession.GetActiveOwnRegistrations(_data));
+            memberSession.CancelRegistration(services, reg.RegistrationId);
+            Assert.Empty(memberSession.GetActiveOwnRegistrations(_data));
+
+            var adminSession = (AdminSession)_sessionManager.StartSession(UserRole.Admin);
+            Assert.Single(adminSession.GetActiveBooks(services));
+            adminSession.DeactivateBook(services, "B1");
+            Assert.Empty(adminSession.GetActiveBooks(services));
         }
     }
 }

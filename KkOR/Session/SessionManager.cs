@@ -1,6 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using System;
+using System.Linq;
 using KkOR.Data;
 using KkOR.Model;
 
@@ -9,16 +8,35 @@ namespace KkOR.Session
     public class SessionManager
     {
         private readonly DataStorage _data;
-        private Session? _currentSession;
+        private Session? currentSession;
 
         public SessionManager(DataStorage data)
         {
-            _data = data;
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+        }
+
+        public Member[] GetSelectableUsers(UserRole role)
+        {
+            // kikeressük az adott szerepkörhöz tartozó felhasználókat (a többi szerepkört kiszűrjük)
+            return role switch
+            {
+                UserRole.Member => _data.Members.Values
+                    .Where(m => m is not ClubLeader)
+                    .OrderBy(m => m.MemberId, StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+                UserRole.Leader => _data.Members.Values
+                    .OfType<ClubLeader>()
+                    .OrderBy(m => m.MemberId, StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+                UserRole.Admin => Array.Empty<Member>(),
+                _ => throw new ArgumentOutOfRangeException(nameof(role))
+            };
         }
 
         public Session StartSession(UserRole role, string? memberId = null)
         {
-            _currentSession = null;
+            // hibás próbálkozás esetén se maradjon bent a korábbi munkamenet
+            currentSession = null;
 
             switch (role)
             {
@@ -30,7 +48,7 @@ namespace KkOR.Session
 
                         if (member == null || member is ClubLeader)
                             throw new InvalidOperationException("Invalid member!");
-                        _currentSession = new MemberSession(member);
+                        currentSession = new MemberSession(member);
                         break;
                     }
                 case UserRole.Leader:
@@ -42,27 +60,39 @@ namespace KkOR.Session
                         if (member is not ClubLeader leader)
                             throw new InvalidOperationException("Invalid club leader!");
 
-                        _currentSession = new LeaderSession(leader);
+                        currentSession = new LeaderSession(leader);
                         break;
                     }
                 case UserRole.Admin:
-                    _currentSession = new AdminSession();
+                    currentSession = new AdminSession();
                     break;
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(role));
             }
-            return _currentSession;
+            return currentSession;
         }
 
         public void EndSession()
         {
-            _currentSession = null;
+            // lezárjuk az aktuális munkamenetet
+            currentSession = null;
         }
 
         public Session? GetCurrentSession()
         {
-            return _currentSession;
+            return currentSession;
+        }
+
+        public UserRole? GetCurrentRole()
+        {
+            return currentSession switch
+            {
+                MemberSession => UserRole.Member,
+                LeaderSession => UserRole.Leader,
+                AdminSession => UserRole.Admin,
+                _ => null
+            };
         }
     }
-} 
+}
